@@ -37,7 +37,7 @@ private:
     int32_t offset;
     float gain;
     uint16_t origin_value = 0;
-    LowPassFilter<uint16_t> filter_instance{1};
+    LowPassFilter_1_Order filter_instance;
 };
 
 #endif //SUPERCAP_CADCSENSOR_H

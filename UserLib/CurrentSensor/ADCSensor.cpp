@@ -13,5 +13,5 @@ void ADCSensor::stop() const {
 }
 
 float ADCSensor::value() {
-    return gain * static_cast<float>(static_cast<int32_t>(filter_instance.filter(origin_value)) - offset);
+    return gain * static_cast<float>(static_cast<int32_t>(filter_instance(origin_value)) - offset);
 }
