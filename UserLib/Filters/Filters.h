@@ -2,33 +2,48 @@
  * @brief 		Filters.h库文件
  * @detail
  * @author 	    Haoqi Liu
- * @date        24-12-7
- * @version 	V1.0.0
+ * @date        25-2-21
+ * @version 	V2.0.0
  * @note 		
  * @warning	    
  * @par 		历史版本
                 V1.0.0创建于24-12-7
+                V2.0.0创建于25-2-21,优化一阶低通滤波器(更改名字,取消模板,增加构造函数,重构()运算符)
  * */
 
 #ifndef FILTERS_H
 #define FILTERS_H
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
+#include <numbers>
 
-template <typename T>
-class LowPassFilter {
+/**
+ * @brief 一阶低通滤波器
+ */
+class LowPassFilter_1_Order {
 public:
-    explicit LowPassFilter(const float k) : k(k) {}
+    /**
+     * @brief 构造函数
+     * @param a 滤波系数,[0,1],1为无滤波
+     */
+    explicit LowPassFilter_1_Order(const float a) : a(a) {}
 
-    T filter(T value) {
-        previous_value = (1 - k) * previous_value + k * value;
-        return previous_value;
+    /**
+     * @brief 构造函数
+     * @param Ts 采样周期,单位s
+     * @param Fc 截止频率,单位Hz
+     */
+    LowPassFilter_1_Order(const float Ts, const float Fc) :
+        a(2 * std::numbers::pi * Fc * Ts / (2 * std::numbers::pi * Fc * Ts + 1)) {}
+
+    float operator()(const float value) {
+        this->value = a * value + (1 - a) * this->value;
+        return this->value;
     }
 
 private:
-    T previous_value;
-    float k{1};
+    float value{0};
+    float a{1}; //滤波系数,默认为1,即不滤波
 };
 
 class KalmanFilter {
