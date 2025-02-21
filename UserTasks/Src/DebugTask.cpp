@@ -12,17 +12,18 @@ void StartDebugTask(void *argument) {
     extern BuckBoost *pBuckBooster;
 
     delay(10);
-    sys_log_info("InputBridge Frequency:%uHz\n", pBuckBooster->InputBridge.GetFrequency());
-    sys_log_info("InputBridge Period:%u\n", pBuckBooster->InputBridge.GetPeriod());
-    sys_log_info("OutputBridge Frequency:%uHz\n", pBuckBooster->OutputBridge.GetFrequency());
-    sys_log_info("OutputBridge Period:%u\n", pBuckBooster->OutputBridge.GetPeriod());
+    sys_log_info("InputBridge Frequency:%uHz\n", pBuckBooster->SrcBridge.GetFrequency());
+    sys_log_info("InputBridge Period:%u\n", pBuckBooster->SrcBridge.GetPeriod());
+    sys_log_info("OutputBridge Frequency:%uHz\n", pBuckBooster->BusBridge.GetFrequency());
+    sys_log_info("OutputBridge Period:%u\n", pBuckBooster->BusBridge.GetPeriod());
 
     delay(10);
     for (;;) {
-        sys_log("%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
-                pBuckBooster->Vin, pBuckBooster->Vout,
-                pBuckBooster->Iin, pBuckBooster->Iout,
-                pBuckBooster->gain1, pBuckBooster->gain2
+        sys_log("%.3f,%.3f,%.3f,%.3f,%.3f\n",
+                pBuckBooster->Vsrc, pBuckBooster->Vbus,
+                pBuckBooster->Isrc, pBuckBooster->Ibus,
+                pBuckBooster->gain
         );
+        delay(10);
     }
 }

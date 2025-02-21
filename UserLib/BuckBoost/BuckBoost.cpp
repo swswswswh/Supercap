@@ -1,85 +1,66 @@
 #include "BuckBoost.h"
 
 void BuckBoost::Start() {
-    IinSensor.start();
-    IoutSensor.start();
-    VinSensor.start();
-    VoutSensor.start();
-    InputBridge.Start();
-    OutputBridge.Start();
+    Isrc_Sensor.start();
+    Ibus_Sensor.start();
+    Vsrc_Sensor.start();
+    Vbus_Sensor.start();
+    SrcBridge.Start();
+    BusBridge.Start();
 }
 
 void BuckBoost::Stop() const {
-    IinSensor.stop();
-    IoutSensor.stop();
-    VinSensor.stop();
-    VoutSensor.stop();
-    InputBridge.Stop();
-    OutputBridge.Stop();
+    Isrc_Sensor.stop();
+    Ibus_Sensor.stop();
+    Vsrc_Sensor.stop();
+    Vbus_Sensor.stop();
+    SrcBridge.Stop();
+    BusBridge.Stop();
 }
 
 void BuckBoost::Calc() {
     /*1.更新ADC值*/
-    Iin  = IinSensor.value();
-    Iout = IoutSensor.value();
-    Vin  = VinSensor.value();
-    Vout = VoutSensor.value();
+    Isrc = Isrc_Sensor.value();
+    Ibus = Ibus_Sensor.value();
+    Vsrc = Vsrc_Sensor.value();
+    Vbus = Vbus_Sensor.value();
     /*2.PID计算*/
-    // VoltagePID.SetTarget(target_output_voltage);
-    // gain1 = VoltagePID.clac(Vout) + target_output_voltage / Vin;
-    // /*3.做出相应(调整增益)*/
-    // if (Vin > OVP && gain1 < Vout / OVP) // 输入过压保护
-    // {
-    //     gain1 = Vout / OVP;
-    //     VoltagePID.set_sum_error(gain1 / VoltagePID.ki);
-    // }
-    // if (Vin < UVP && gain1 > Vout / UVP) // 输入欠压保护
-    // {
-    //     gain1 = Vout / UVP;
-    //     VoltagePID.set_sum_error(gain1 / VoltagePID.ki);
-    // }
-    // if (Vout > OVP && gain1 > OVP / Vin) // 输出过压保护
-    // {
-    //     gain1 = OVP / Vin;
-    //     VoltagePID.set_sum_error(gain1 / VoltagePID.ki);
-    // }
-    // //底线,无论什么工况都不应该超过这个范围
-    // if (gain1 > 10) gain1 = 10;
-    // if (gain1 < 0.1) gain1 = 0.1;
-
     CurrentPID.SetTarget(target_output_current);
-    CurrentPID.SetLimit((OVP_IN / Vin - 1) / CurrentPID.ki, -0.9f / CurrentPID.ki,NAN,NAN);
+    CurrentPID.SetLimit(-0.9f / CurrentPID.ki, (OVP_Src / Vsrc - 1) / CurrentPID.ki,NAN,NAN);
 
-    gain2 = CurrentPID.clac(Iout) + 1;
-    if (Vin > OVP_IN && gain2 < Vout / OVP_IN) { // 输入过压保护
-        gain2 = Vout / OVP_IN;
-        CurrentPID.set_sum_error((gain2 - 1) / CurrentPID.ki);
+    gain = CurrentPID.clac(Ibus) + 1;
+    if (Vsrc > OVP_Src && gain < Vbus / OVP_Src) {
+        // 输入过压保护
+        gain = Vbus / OVP_Src;
+        CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
     }
-    if (Vin < UVP_IN && gain2 > Vout / UVP_IN) { // 输入欠压保护
-        gain2 = Vout / UVP_IN;
-        CurrentPID.set_sum_error((gain2 - 1) / CurrentPID.ki);
+    if (Vsrc < UVP_Src && gain > Vbus / UVP_Src) {
+        // 输入欠压保护
+        gain = Vbus / UVP_Src;
+        CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
     }
-    if (Vout > OVP_OUT && gain2 > OVP_OUT / Vin) { // 输出过压保护
-        gain2 = OVP_OUT / Vin;
-        CurrentPID.set_sum_error((gain2 - 1) / CurrentPID.ki);
+    if (Vbus > OVP_Bus && gain > OVP_Bus / Vsrc) {
+        // 输出过压保护
+        gain = OVP_Bus / Vsrc;
+        CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
     }
-    if (Vout < UVP_OUT && gain2 < UVP_OUT / Vin) { // 输出欠压保护,然而基本用不到吧
-        gain2 = UVP_OUT / Vin;
-        CurrentPID.set_sum_error((gain2 - 1) / CurrentPID.ki);
+    if (Vbus < UVP_Bus && gain < UVP_Bus / Vsrc) {
+        // 输出欠压保护,然而基本用不到吧
+        gain = UVP_Bus / Vsrc;
+        CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
     }
-
-    // gain = gain1 < gain2 ? gain1 : gain2;
-    gain = gain2;
+    /*3.设置增益*/
     SetGain(gain);
 }
 
+/*设置增益,理论上=Vbus/Vsrc*/
 void BuckBoost::SetGain(const float gain) const {
     if (gain < 0) return;
     if (gain >= 1.0f) {
-        OutputBridge.SetDuty(pwm_max_duty / gain);
-        InputBridge.SetDuty(pwm_max_duty);
+        BusBridge.SetDuty(pwm_max_duty / gain);
+        SrcBridge.SetDuty(pwm_max_duty);
     } else {
-        OutputBridge.SetDuty(pwm_max_duty);
-        InputBridge.SetDuty(pwm_max_duty * gain);
+        BusBridge.SetDuty(pwm_max_duty);
+        SrcBridge.SetDuty(pwm_max_duty * gain);
     }
 }
