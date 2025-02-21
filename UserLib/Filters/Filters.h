@@ -13,7 +13,7 @@
 
 #ifndef FILTERS_H
 #define FILTERS_H
-#include <cstdint>
+
 #include <cstdlib>
 #include <numbers>
 
@@ -46,11 +46,19 @@ private:
     float a{1}; //滤波系数,默认为1,即不滤波
 };
 
-class KalmanFilter {
+/**
+ * @brief 一阶卡尔曼滤波器
+ */
+class KalmanFilter_1_Order {
 public:
-    KalmanFilter(const float Q, const float R) : Q(Q), R(R) {}
+    /**
+     * @brief 构造函数
+     * @param Q 过程噪声协方差,Q为对模型的信任度,Q越大,滤波后的曲线跟测量曲线跟的越紧密,滤波后噪声越大
+     * @param R 观测噪声协方差,R决定稳态噪声,小了初始增益大,但是稳态容易引入噪声;R越大对噪声越不敏感,即滤波后的数据跳动越小,但R越大,kalman滤波输出收敛的越慢
+     */
+    KalmanFilter_1_Order(const float Q, const float R) : Q(Q), R(R) {}
 
-    float filter(const float value) {
+    float operator()(const float value) {
         P = P + Q;
         k = P / (P + R);
         x = x + k * (value - x);
@@ -69,7 +77,11 @@ private:
 template <typename T>
 class MovingAverageFilter {
 public:
-    explicit MovingAverageFilter(const uint16_t window_size) : window_size(window_size) {
+    /**
+     * @brief 构造函数
+     * @param window_size 窗口大小
+     */
+    explicit MovingAverageFilter(const size_t window_size) : window_size(window_size) {
         values = static_cast<T *>(malloc(window_size * sizeof(T)));
         memset(values, 0, window_size * sizeof(T));
     }
@@ -78,7 +90,7 @@ public:
         free(values);
     }
 
-    T filter(const T value) {
+    T operator()(const T value) {
         sum -= values[index];
         values[index] = value;
         sum += value;
@@ -87,8 +99,8 @@ public:
     }
 
 private:
-    uint16_t index{0};
-    uint16_t window_size{0};
+    size_t index{0};
+    size_t window_size{0};
     T sum{0};
     T *values{nullptr};
 };
