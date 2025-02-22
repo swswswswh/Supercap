@@ -18,7 +18,7 @@ public:
     ADCSensor() = delete;
 
     ADCSensor(ADC_HandleTypeDef *hadc, const int32_t offset, const float Gain, const float k)
-        : hadc(hadc), offset(offset), gain(Gain), filter_instance(k) {
+        : hadc(hadc), offset(offset), gain(Gain), filter_instance(k), origin_value(offset) {
         HAL_ADCEx_Calibration_Start(hadc, ADC_SINGLE_ENDED); // 单端输入校准
     }
 
@@ -36,7 +36,7 @@ private:
     ADC_HandleTypeDef *hadc;
     int32_t offset;
     float gain;
-    uint16_t origin_value = 0;
+    uint16_t origin_value;
     LowPassFilter_1_Order filter_instance;
 };
 

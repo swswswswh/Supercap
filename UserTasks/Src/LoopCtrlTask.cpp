@@ -35,9 +35,7 @@ void StartLoopCtrlTask(void *argument) {
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //VBus
         25, 3, 26, 15, 1000, 5
     );
-    BuckBooster.target_Ibus = 1;
-    BuckBooster.Start();
-
+    BuckBooster.init();
     /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
     pBuckBooster = &BuckBooster;
     pIBat_Sensor = &IBat_Sensor;
@@ -46,38 +44,58 @@ void StartLoopCtrlTask(void *argument) {
     HAL_ADC_Start_DMA(&hadc2, reinterpret_cast<uint32_t *>(adc2_datas), 3);
     /**===================================================**/
 
-    HAL_TIM_Base_Start_IT(&htim6);
+    HAL_TIM_Base_Start_IT(&htim6); // 2KHz调用calc进行控制
+
+    BuckBooster.start(); // 启动H桥
     while (1) {
-        delay(10);
+        static float VBus_backup = 0;
+        static float IBus_backup = 0;
+        static float Vsrc_backup = 0;
+        static float Isrc_backup = 0;
+        delay(1);
+        if (BuckBooster.Isrc > 20 || BuckBooster.Isrc < -20 ||
+            BuckBooster.Ibus > 9 || BuckBooster.Ibus < -9 ||
+            BuckBooster.Vsrc > 30 || BuckBooster.Vsrc < 0 ||
+            BuckBooster.Vbus > 25 || BuckBooster.Vbus < 15) {
+            BuckBooster.stop();
+            Vsrc_backup = BuckBooster.Vsrc;
+            Isrc_backup = BuckBooster.Isrc;
+            VBus_backup = BuckBooster.Vbus;
+            IBus_backup = BuckBooster.Ibus;
+            while (true) {
+                HAL_Delay(100);
+                HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
+            }
+        }
     }
 }
 
-void boost_fault() {
-    pBuckBooster->Stop();
-    while (true) {
-        HAL_Delay(100);
-        HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
-    }
-}
+// void boost_fault() {
+//     pBuckBooster->stop();
+//     while (true) {
+//         HAL_Delay(100);
+//         HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
+//     }
+// }
 
 /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
-    if (&hadc1 == hadc) {
-        // Icap过流保护
-        const float Icap = pBuckBooster->Isrc_Sensor.gain *
-            (pBuckBooster->Isrc_Sensor.origin_value - pBuckBooster->Isrc_Sensor.offset);
-        if (Icap > 20 || Icap < -20) {
-            boost_fault();
-        }
-    }
-    if (&hadc4 == hadc) {
-        // Ibus过流保护
-        const float Ibus = pBuckBooster->Ibus_Sensor.gain *
-            (pBuckBooster->Ibus_Sensor.origin_value - pBuckBooster->Ibus_Sensor.offset);
-        if (Ibus > 5 || Ibus < -5) {
-            boost_fault();
-        }
-    }
+    // if (&hadc1 == hadc) {
+        // // Icap过流保护
+        // const float Icap = pBuckBooster->Isrc_Sensor.gain *
+        //     (pBuckBooster->Isrc_Sensor.origin_value - pBuckBooster->Isrc_Sensor.offset);
+        // if (Icap > 20 || Icap < -20) {
+        //     boost_fault();
+        // }
+    // }
+    // if (&hadc4 == hadc) {
+        // // Ibus过流保护
+        // const float Ibus = pBuckBooster->Ibus_Sensor.gain *
+        //     (pBuckBooster->Ibus_Sensor.origin_value - pBuckBooster->Ibus_Sensor.offset);
+        // if (Ibus > 7 || Ibus < -7) {
+        //     boost_fault();
+        // }
+    // }
     if (&hadc2 == hadc) {
         pBuckBooster->Vsrc_Sensor.origin_value = adc2_datas[0];
         pBuckBooster->Vbus_Sensor.origin_value = adc2_datas[1];
@@ -91,6 +109,6 @@ void MY_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
         IBat = pIBat_Sensor->value();
         VBat = pVBat_Sensor->value();
         pBuckBooster->target_Ibus = 1;
-        pBuckBooster->Calc();
+        pBuckBooster->calc();
     }
 }

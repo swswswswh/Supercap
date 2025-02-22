@@ -1,29 +1,31 @@
 #include "BuckBoost.h"
 
-void BuckBoost::Start() {
+void BuckBoost::init() {
     Isrc_Sensor.start();
     Ibus_Sensor.start();
     Vsrc_Sensor.start();
     Vbus_Sensor.start();
+}
+
+void BuckBoost::start() {
+    is_working = true;
     SrcBridge.Start();
     BusBridge.Start();
 }
 
-void BuckBoost::Stop() const {
-    Isrc_Sensor.stop();
-    Ibus_Sensor.stop();
-    Vsrc_Sensor.stop();
-    Vbus_Sensor.stop();
+void BuckBoost::stop() {
+    is_working = false;
     SrcBridge.Stop();
     BusBridge.Stop();
 }
 
-void BuckBoost::Calc() {
+void BuckBoost::calc() {
     /*1.更新ADC值*/
     Isrc = Isrc_Sensor.value();
     Ibus = Ibus_Sensor.value();
     Vsrc = Vsrc_Sensor.value();
     Vbus = Vbus_Sensor.value();
+
     /*2.PID计算*/
     CurrentPID.SetTarget(target_Ibus);
     //设置积分限幅,让PID输出(gain)至少不会超过极限值

@@ -34,9 +34,10 @@ public:
           OCP_Src(OCP_Src), OCP_Bus(OCP_Bus), SrcBridge(SrcBridge), BusBridge(BusBridge),
           Isrc_Sensor(Isrc_Sensor), Ibus_Sensor(Ibus_Sensor), Vsrc_Sensor(Vsrc_Sensor), Vbus_Sensor(Vbus_Sensor) {};
 
-    void Start();
-    void Stop() const;
-    void Calc();
+    void init();  // 初始化,主要是启动ADC
+    void start(); // 启动
+    void stop();  // 停止
+    void calc();  // 控制函数,需定时调用
 
     float OVP_Src{}, UVP_Src{}, OVP_Bus{}, UVP_Bus{}; // 过压保护
     float OCP_Src{}, OCP_Bus{};                       // 过流保护
@@ -45,13 +46,14 @@ public:
 private:
     void SetGain(float gain) const;
 
-    float gain{0};
+    bool is_working{false}; // 是否工作(H桥)
+    float gain{0};          // 增益
 
-    float pwm_max_duty{0.98f};   // 最大占空比.由于使用自举电容驱动,故占空比不能为0
-    Complementary_PWM SrcBridge; // 输入桥
-    Complementary_PWM BusBridge; // 输出桥
-    ADCSensor Isrc_Sensor, Ibus_Sensor, Vsrc_Sensor, Vbus_Sensor;
-    PID CurrentPID{PID::position_type, 0.0f, -0.008f, -0.023f}; // 电流PID
+    float pwm_max_duty{0.98f};                                    // 最大占空比.由于使用自举电容驱动,故占空比不能为0
+    Complementary_PWM SrcBridge;                                  // 输入桥
+    Complementary_PWM BusBridge;                                  // 输出桥
+    ADCSensor Isrc_Sensor, Ibus_Sensor, Vsrc_Sensor, Vbus_Sensor; // 电流电压传感器
+    PID CurrentPID{PID::position_type, 0.0f, -0.008f, -0.023f};   // 电流PID
 };
 
 #endif //BUCKBOOST_H
