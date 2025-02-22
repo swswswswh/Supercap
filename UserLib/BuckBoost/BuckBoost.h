@@ -40,9 +40,8 @@ public:
 
     float OVP_Src{}, UVP_Src{}, OVP_Bus{}, UVP_Bus{}; // 过压保护
     float OCP_Src{}, OCP_Bus{};                       // 过流保护
-    float target_output_voltage{};                    // 控制目标
-    float target_output_current{};                    // 控制目标
     float Isrc{}, Ibus{}, Vsrc{}, Vbus{};             // 电流电压等数据
+    float target_Ibus{};                              // 控制目标,warning:仅验证过正数
 private:
     void SetGain(float gain) const;
 

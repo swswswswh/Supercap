@@ -23,6 +23,8 @@ extern "C" {
 extern void StartDebugTask(void *argument);
 extern void StartLoopCtrlTask(void *argument);
 /**======================================================================================**/
+#include "tim.h"
+extern void MY_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim);
 
 #ifdef __cplusplus
 };

@@ -26,12 +26,12 @@ void Complementary_PWM::SetDuty(float duty) const {
 
 void Complementary_PWM::Start() const {
     HAL_HRTIM_WaveformOutputStart(hhrtim, timer_output);
-    sys_log_info("Complementary_PWM::Start:PWM Started\n");
+    // sys_log_info("Complementary_PWM::Start:PWM Started\n");
 }
 
 void Complementary_PWM::Stop() const {
     HAL_HRTIM_WaveformOutputStop(hhrtim, timer_output);
-    sys_log_info("Complementary_PWM::Start:PWM Stopped\n");
+    // sys_log_info("Complementary_PWM::Start:PWM Stopped\n");
 }
 
 uint32_t Complementary_PWM::timer_id() const {

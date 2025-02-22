@@ -25,10 +25,11 @@ void BuckBoost::Calc() {
     Vsrc = Vsrc_Sensor.value();
     Vbus = Vbus_Sensor.value();
     /*2.PID计算*/
-    CurrentPID.SetTarget(target_output_current);
+    CurrentPID.SetTarget(target_Ibus);
+    //设置积分限幅,让PID输出(gain)至少不会超过极限值
     CurrentPID.SetLimit(-0.9f / CurrentPID.ki, (OVP_Src / Vsrc - 1) / CurrentPID.ki,NAN,NAN);
 
-    gain = CurrentPID.clac(Ibus) + 1;
+    gain = CurrentPID.clac(Ibus) + 1; //1为基准值
     if (Vsrc > OVP_Src && gain < Vbus / OVP_Src) {
         // 输入过压保护
         gain = Vbus / OVP_Src;

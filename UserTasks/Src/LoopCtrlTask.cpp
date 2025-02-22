@@ -9,16 +9,21 @@
 
 /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
 BuckBoost *pBuckBooster;
+ADCSensor *pVBat_Sensor;
+ADCSensor *pIBat_Sensor;
+float VBat{};
+float IBat{};
 uint16_t adc2_datas[3];
 /**===================================================**/
 
 void StartLoopCtrlTask(void *argument) {
-    // ADCSensor ICap_Sensor(&hadc1, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
-    // ADCSensor IBus_Sensor(&hadc4, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
+    // ADCSensor ICap_Sensor(&hadc1, -INT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
+    // ADCSensor IBus_Sensor(&hadc4, -UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
     // ADCSensor VCap_Sensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f);
     // ADCSensor VBus_Sensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f);
-    // ADCSensor IBat_Sensor(&hadc3, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
-    // ADCSensor VBat_Sensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f);
+    ADCSensor IBat_Sensor(&hadc3, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
+    ADCSensor VBat_Sensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f);
+    IBat_Sensor.start();
 
     const Complementary_PWM bus_bridge(&hhrtim1, Complementary_PWM::TIMER_A);
     const Complementary_PWM cap_bridge(&hhrtim1, Complementary_PWM::TIMER_E);
@@ -26,15 +31,17 @@ void StartLoopCtrlTask(void *argument) {
         cap_bridge, bus_bridge,
         ADCSensor(&hadc1, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //ICap
         ADCSensor(&hadc4, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //IBus
-        ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                   //VCap
-        ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                   //VBus
-        26.5, 2, 26, 15, 1000, 5
+        ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //VCap
+        ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //VBus
+        25, 3, 26, 15, 1000, 5
     );
-    BuckBooster.target_output_current = 1;
+    BuckBooster.target_Ibus = 1;
     BuckBooster.Start();
 
     /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
     pBuckBooster = &BuckBooster;
+    pIBat_Sensor = &IBat_Sensor;
+    pVBat_Sensor = &VBat_Sensor;
     HAL_ADC_Stop_DMA(&hadc2);
     HAL_ADC_Start_DMA(&hadc2, reinterpret_cast<uint32_t *>(adc2_datas), 3);
     /**===================================================**/
@@ -45,16 +52,45 @@ void StartLoopCtrlTask(void *argument) {
     }
 }
 
-/**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
-void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
-    if (&hadc2 == hadc) {
-        pBuckBooster->Vbus_Sensor.origin_value = adc2_datas[1];
-        pBuckBooster->Vsrc_Sensor.origin_value  = adc2_datas[0];
+void boost_fault() {
+    pBuckBooster->Stop();
+    while (true) {
+        HAL_Delay(100);
+        HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
     }
 }
 
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
-    if (&htim6 == htim) { //2KHz
+/**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
+    if (&hadc1 == hadc) {
+        // Icap过流保护
+        const float Icap = pBuckBooster->Isrc_Sensor.gain *
+            (pBuckBooster->Isrc_Sensor.origin_value - pBuckBooster->Isrc_Sensor.offset);
+        if (Icap > 20 || Icap < -20) {
+            boost_fault();
+        }
+    }
+    if (&hadc4 == hadc) {
+        // Ibus过流保护
+        const float Ibus = pBuckBooster->Ibus_Sensor.gain *
+            (pBuckBooster->Ibus_Sensor.origin_value - pBuckBooster->Ibus_Sensor.offset);
+        if (Ibus > 5 || Ibus < -5) {
+            boost_fault();
+        }
+    }
+    if (&hadc2 == hadc) {
+        pBuckBooster->Vsrc_Sensor.origin_value = adc2_datas[0];
+        pBuckBooster->Vbus_Sensor.origin_value = adc2_datas[1];
+        pVBat_Sensor->origin_value = adc2_datas[2];
+    }
+}
+
+void MY_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
+    if (&htim6 == htim) {
+        //2KHz
+        IBat = pIBat_Sensor->value();
+        VBat = pVBat_Sensor->value();
+        pBuckBooster->target_Ibus = 1;
         pBuckBooster->Calc();
     }
 }
