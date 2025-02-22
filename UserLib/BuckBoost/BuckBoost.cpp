@@ -32,7 +32,7 @@ void BuckBoost::calc() {
     CurrentPID.SetTarget(target_Ibus);
     //设置积分限幅,让PID输出(gain)至少不会超过极限值
     CurrentPID.SetLimit(-0.9f / CurrentPID.ki, (OVP_Src / Vsrc - 1) / CurrentPID.ki,NAN,NAN);
-    gain = pid_gain = CurrentPID.clac(Ibus) + 1; //1为基准值
+    gain = pid_gain = CurrentPID.calc(Ibus) + 1; //1为基准值
 
     /*3.各种保护*/
     if ((OVP_Src_flag = Vsrc > OVP_Src && pid_gain < Vbus / OVP_Src)) OVP_Src_gain = Vbus / OVP_Src;

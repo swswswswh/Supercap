@@ -21,7 +21,7 @@ void StartLoopCtrlTask(void *argument) {
     // ADCSensor IBus_Sensor(&hadc4, -UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
     // ADCSensor VCap_Sensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f);
     // ADCSensor VBus_Sensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f);
-    ADCSensor IBat_Sensor(&hadc3, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
+    ADCSensor IBat_Sensor(&hadc3, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f);
     ADCSensor VBat_Sensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f);
     IBat_Sensor.start();
 
