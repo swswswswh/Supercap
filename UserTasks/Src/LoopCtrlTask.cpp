@@ -35,7 +35,7 @@ void StartLoopCtrlTask(void *argument) {
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //VBus
         25, 3, 26, 15, 1000, 5
     );
-    BuckBooster.init();
+    BuckBooster.init(); // 先启动ADC,让滤波器初始值阶段过去
     /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
     pBuckBooster = &BuckBooster;
     pIBat_Sensor = &IBat_Sensor;
@@ -52,7 +52,8 @@ void StartLoopCtrlTask(void *argument) {
         static float IBus_backup = 0;
         static float Vsrc_backup = 0;
         static float Isrc_backup = 0;
-        delay(1);
+        static float gain_backup = 0;
+        delay(10); // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
         if (BuckBooster.Isrc > 20 || BuckBooster.Isrc < -20 ||
             BuckBooster.Ibus > 9 || BuckBooster.Ibus < -9 ||
             BuckBooster.Vsrc > 30 || BuckBooster.Vsrc < 0 ||
@@ -62,6 +63,7 @@ void StartLoopCtrlTask(void *argument) {
             Isrc_backup = BuckBooster.Isrc;
             VBus_backup = BuckBooster.Vbus;
             IBus_backup = BuckBooster.Ibus;
+            gain_backup = BuckBooster.gain;
             while (true) {
                 HAL_Delay(100);
                 HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
@@ -81,20 +83,20 @@ void StartLoopCtrlTask(void *argument) {
 /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
     // if (&hadc1 == hadc) {
-        // // Icap过流保护
-        // const float Icap = pBuckBooster->Isrc_Sensor.gain *
-        //     (pBuckBooster->Isrc_Sensor.origin_value - pBuckBooster->Isrc_Sensor.offset);
-        // if (Icap > 20 || Icap < -20) {
-        //     boost_fault();
-        // }
+    //     // Icap过流保护
+    //     const float Icap = pBuckBooster->Isrc_Sensor.gain *
+    //         (pBuckBooster->Isrc_Sensor.origin_value - pBuckBooster->Isrc_Sensor.offset);
+    //     if (Icap > 20 || Icap < -20) {
+    //         boost_fault();
+    //     }
     // }
     // if (&hadc4 == hadc) {
-        // // Ibus过流保护
-        // const float Ibus = pBuckBooster->Ibus_Sensor.gain *
-        //     (pBuckBooster->Ibus_Sensor.origin_value - pBuckBooster->Ibus_Sensor.offset);
-        // if (Ibus > 7 || Ibus < -7) {
-        //     boost_fault();
-        // }
+    //     // Ibus过流保护
+    //     const float Ibus = pBuckBooster->Ibus_Sensor.gain *
+    //         (pBuckBooster->Ibus_Sensor.origin_value - pBuckBooster->Ibus_Sensor.offset);
+    //     if (Ibus > 7 || Ibus < -7) {
+    //         boost_fault();
+    //     }
     // }
     if (&hadc2 == hadc) {
         pBuckBooster->Vsrc_Sensor.origin_value = adc2_datas[0];

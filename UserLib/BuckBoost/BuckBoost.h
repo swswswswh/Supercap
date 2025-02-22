@@ -24,6 +24,7 @@
  */
 class BuckBoost {
     friend void StartDebugTask(void *argument);
+    friend void StartLoopCtrlTask(void *argument);
     friend void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc);
 
 public:
@@ -46,8 +47,15 @@ public:
 private:
     void SetGain(float gain) const;
 
-    bool is_working{false}; // 是否工作(H桥)
-    float gain{0};          // 增益
+    float gain{1};                                 // 增益
+    float pid_gain{1};                             // PID计算增益
+    bool is_working{false};                        // 是否工作(H桥)
+    bool UVP_Src_flag{false}, UVP_Bus_flag{false}; // 保护标志
+    bool OVP_Src_flag{false}, OVP_Bus_flag{false}; // 保护标志
+    bool OCP_Src_flag{false}, OCP_Bus_flag{false}; // 保护标志
+    float UVP_Src_gain{1}, UVP_Bus_gain{1};        // 保护增益
+    float OVP_Src_gain{1}, OVP_Bus_gain{1};        // 保护增益
+    float OCP_Src_gain{1}, OCP_Bus_gain{1};        // 保护增益
 
     float pwm_max_duty{0.98f};                                    // 最大占空比.由于使用自举电容驱动,故占空比不能为0
     Complementary_PWM SrcBridge;                                  // 输入桥

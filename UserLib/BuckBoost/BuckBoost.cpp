@@ -1,6 +1,8 @@
 #include "BuckBoost.h"
+#include <algorithm>
 
 void BuckBoost::init() {
+    // 仅启动ADC,本来应该放进构造函数,但是貌似会出问题,只能这样了
     Isrc_Sensor.start();
     Ibus_Sensor.start();
     Vsrc_Sensor.start();
@@ -30,28 +32,25 @@ void BuckBoost::calc() {
     CurrentPID.SetTarget(target_Ibus);
     //设置积分限幅,让PID输出(gain)至少不会超过极限值
     CurrentPID.SetLimit(-0.9f / CurrentPID.ki, (OVP_Src / Vsrc - 1) / CurrentPID.ki,NAN,NAN);
+    gain = pid_gain = CurrentPID.clac(Ibus) + 1; //1为基准值
 
-    gain = CurrentPID.clac(Ibus) + 1; //1为基准值
-    if (Vsrc > OVP_Src && gain < Vbus / OVP_Src) {
-        // 输入过压保护
-        gain = Vbus / OVP_Src;
+    /*3.各种保护*/
+    if ((OVP_Src_flag = Vsrc > OVP_Src && pid_gain < Vbus / OVP_Src)) OVP_Src_gain = Vbus / OVP_Src;
+    if ((UVP_Src_flag = Vsrc < UVP_Src && pid_gain > Vbus / UVP_Src)) UVP_Src_gain = Vbus / UVP_Src;
+    if ((OVP_Bus_flag = Vbus > OVP_Bus && pid_gain > OVP_Bus / Vsrc)) OVP_Bus_gain = OVP_Bus / Vsrc;
+    if ((UVP_Bus_flag = Vbus < UVP_Bus && pid_gain < UVP_Bus / Vsrc)) UVP_Bus_gain = UVP_Bus / Vsrc;
+    // if ((OCP_Src_flag = Isrc > OCP_Src));
+    // if ((OCP_Bus_flag = Ibus > OCP_Bus));
+
+    if (OVP_Src_flag) gain = std::max(gain, OVP_Src_gain);
+    if (UVP_Src_flag) gain = std::min(gain, UVP_Src_gain);
+    if (OVP_Bus_flag) gain = std::min(gain, OVP_Bus_gain);
+    if (UVP_Bus_flag) gain = std::max(gain, UVP_Bus_gain);
+    // 根据XXP限幅后的gain值跟新积分限幅
+    if (OVP_Src_flag || UVP_Src_flag || OVP_Bus_flag || UVP_Bus_flag || OCP_Src_flag || OCP_Bus_flag) {
         CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
     }
-    if (Vsrc < UVP_Src && gain > Vbus / UVP_Src) {
-        // 输入欠压保护
-        gain = Vbus / UVP_Src;
-        CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
-    }
-    if (Vbus > OVP_Bus && gain > OVP_Bus / Vsrc) {
-        // 输出过压保护
-        gain = OVP_Bus / Vsrc;
-        CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
-    }
-    if (Vbus < UVP_Bus && gain < UVP_Bus / Vsrc) {
-        // 输出欠压保护,然而基本用不到吧
-        gain = UVP_Bus / Vsrc;
-        CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
-    }
+
     /*3.设置增益*/
     SetGain(gain);
 }
