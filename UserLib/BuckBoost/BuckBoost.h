@@ -20,20 +20,24 @@
 /**
  * @brief   双向四管BuckBoost
  * @note    定义电流由Bus往Src方向为正,由Src往Bus方向为负
+ * @note    定义电流由Bat往Bus方向为正,由Bus往Bat方向为负
  * @note    目前仅实现输出恒流输出功能
  */
 class BuckBoost {
     friend void StartDebugTask(void *argument);
     friend void StartLoopCtrlTask(void *argument);
     friend void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc);
+    friend void MY_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim);
 
 public:
     BuckBoost(const Complementary_PWM& SrcBridge, const Complementary_PWM& BusBridge,
-              ADCSensor&& Isrc_Sensor, ADCSensor&& Ibus_Sensor, ADCSensor&& Vsrc_Sensor, ADCSensor&& Vbus_Sensor,
+              ADCSensor&& Isrc_Sensor, ADCSensor&& Ibus_Sensor, ADCSensor&& Ibat_Sensor,
+              ADCSensor&& Vsrc_Sensor, ADCSensor&& Vbus_Sensor, ADCSensor&& Vbat_Sensor,
               float OVP_Src, float UVP_Src, float OVP_Bus, float UVP_Bus, float OCP_Src, float OCP_Bus)
         : OVP_Src(OVP_Src), UVP_Src(UVP_Src), OVP_Bus(OVP_Bus), UVP_Bus(UVP_Bus),
           OCP_Src(OCP_Src), OCP_Bus(OCP_Bus), SrcBridge(SrcBridge), BusBridge(BusBridge),
-          Isrc_Sensor(Isrc_Sensor), Ibus_Sensor(Ibus_Sensor), Vsrc_Sensor(Vsrc_Sensor), Vbus_Sensor(Vbus_Sensor) {};
+          Isrc_Sensor(Isrc_Sensor), Ibus_Sensor(Ibus_Sensor), Ibat_Sensor(Ibat_Sensor),
+          Vsrc_Sensor(Vsrc_Sensor), Vbus_Sensor(Vbus_Sensor), Vbat_Sensor(Vbat_Sensor) {};
 
     void init();  // 初始化,主要是启动ADC
     void start(); // 启动
@@ -42,7 +46,8 @@ public:
 
     float OVP_Src{}, UVP_Src{}, OVP_Bus{}, UVP_Bus{}; // 过压保护
     float OCP_Src{}, OCP_Bus{};                       // 过流保护
-    float Isrc{}, Ibus{}, Vsrc{}, Vbus{};             // 电流电压等数据
+    float Isrc{}, Ibus{}, Ibat{};                     // 电流数据
+    float Vsrc{}, Vbus{}, Vbat{};                     // 电压数据
     float target_Ibus{};                              // 控制目标,warning:仅验证过正数
 private:
     void SetGain(float gain) const;
@@ -57,11 +62,12 @@ private:
     float OVP_Src_gain{1}, OVP_Bus_gain{1};        // 保护增益
     float OCP_Src_gain{1}, OCP_Bus_gain{1};        // 保护增益
 
-    float pwm_max_duty{0.98f};                                    // 最大占空比.由于使用自举电容驱动,故占空比不能为0
-    Complementary_PWM SrcBridge;                                  // 输入桥
-    Complementary_PWM BusBridge;                                  // 输出桥
-    ADCSensor Isrc_Sensor, Ibus_Sensor, Vsrc_Sensor, Vbus_Sensor; // 电流电压传感器
-    PID CurrentPID{PID::position_type, 0.0f, -0.008f, -0.023f};   // 电流PID
+    float pwm_max_duty{0.98f};                                  // 最大占空比.由于使用自举电容驱动,故占空比不能为0
+    Complementary_PWM SrcBridge;                                // 输入桥
+    Complementary_PWM BusBridge;                                // 输出桥
+    ADCSensor Isrc_Sensor, Ibus_Sensor, Ibat_Sensor;            // 电流传感器
+    ADCSensor Vsrc_Sensor, Vbus_Sensor, Vbat_Sensor;            // 电压传感器
+    PID CurrentPID{PID::position_type, 0.0f, -0.008f, -0.023f}; // 电流PID
 };
 
 #endif //BUCKBOOST_H

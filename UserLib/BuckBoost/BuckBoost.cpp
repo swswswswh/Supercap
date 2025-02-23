@@ -5,8 +5,10 @@ void BuckBoost::init() {
     // 仅启动ADC,本来应该放进构造函数,但是貌似会出问题,只能这样了
     Isrc_Sensor.start();
     Ibus_Sensor.start();
+    Ibat_Sensor.start();
     Vsrc_Sensor.start();
     Vbus_Sensor.start();
+    Vbat_Sensor.start();
 }
 
 void BuckBoost::start() {
@@ -25,14 +27,16 @@ void BuckBoost::calc() {
     /*1.更新ADC值*/
     Isrc = Isrc_Sensor.value();
     Ibus = Ibus_Sensor.value();
+    Ibat = Ibat_Sensor.value();
     Vsrc = Vsrc_Sensor.value();
     Vbus = Vbus_Sensor.value();
+    Vbat = Vbat_Sensor.value();
 
     /*2.PID计算*/
     CurrentPID.SetTarget(target_Ibus);
     //设置积分限幅,让PID输出(gain)至少不会超过极限值
     CurrentPID.SetLimit(-0.9f / CurrentPID.ki, (OVP_Src / Vsrc - 1) / CurrentPID.ki,NAN,NAN);
-    gain = pid_gain = CurrentPID.calc(Ibus) + 1; //1为基准值
+    gain = pid_gain = CurrentPID.calc(Ibat) + 1; //1为基准值,特别注意,这里使用的是Ibat,因为需要控制Ibat为定值
 
     /*3.各种保护*/
     if ((OVP_Src_flag = Vsrc > OVP_Src && pid_gain < Vbus / OVP_Src)) OVP_Src_gain = Vbus / OVP_Src;
@@ -48,6 +52,7 @@ void BuckBoost::calc() {
     if (UVP_Bus_flag) gain = std::max(gain, UVP_Bus_gain);
     // 根据XXP限幅后的gain值跟新积分限幅
     if (OVP_Src_flag || UVP_Src_flag || OVP_Bus_flag || UVP_Bus_flag || OCP_Src_flag || OCP_Bus_flag) {
+        // TODO:这里应该写成让PID不再继续积分了,而不是直接限制在某一个值,否则会造成异常跳动
         CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
     }
 
