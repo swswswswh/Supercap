@@ -61,6 +61,13 @@ const osThreadAttr_t LoopCtrlTask_attributes = {
   .priority = (osPriority_t) osPriorityRealtime7,
   .stack_size = 512 * 4
 };
+/* Definitions for CAN_TransTask */
+osThreadId_t CAN_TransTaskHandle;
+const osThreadAttr_t CAN_TransTask_attributes = {
+  .name = "CAN_TransTask",
+  .priority = (osPriority_t) osPriorityNormal,
+  .stack_size = 512 * 4
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -69,6 +76,7 @@ const osThreadAttr_t LoopCtrlTask_attributes = {
 
 void StartDebugTask(void *argument);
 extern void StartLoopCtrlTask(void *argument);
+extern void StartCAN_TransTask(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -104,6 +112,9 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of LoopCtrlTask */
   LoopCtrlTaskHandle = osThreadNew(StartLoopCtrlTask, NULL, &LoopCtrlTask_attributes);
+
+  /* creation of CAN_TransTask */
+  CAN_TransTaskHandle = osThreadNew(StartCAN_TransTask, NULL, &CAN_TransTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

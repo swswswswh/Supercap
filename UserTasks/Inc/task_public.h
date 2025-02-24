@@ -22,6 +22,7 @@ extern "C" {
 //任务函数必须在此定义,否则在app_freertos.c中找不到该函数符号
 extern void StartDebugTask(void *argument);
 extern void StartLoopCtrlTask(void *argument);
+extern void StartCAN_TransTask(void *argument);
 /**======================================================================================**/
 #include "tim.h"
 extern void MY_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim);
