@@ -39,10 +39,14 @@ void BuckBoost::calc() {
     gain = pid_gain = CurrentPID.calc(Ibat) + 1; //1为基准值,特别注意,这里使用的是Ibat,因为需要控制Ibat为定值
 
     /*3.各种保护*/
-    if ((OVP_Src_flag = Vsrc > OVP_Src && pid_gain < Vbus / OVP_Src)) OVP_Src_gain = Vbus / OVP_Src;
-    if ((UVP_Src_flag = Vsrc < UVP_Src && pid_gain > Vbus / UVP_Src)) UVP_Src_gain = Vbus / UVP_Src;
-    if ((OVP_Bus_flag = Vbus > OVP_Bus && pid_gain > OVP_Bus / Vsrc)) OVP_Bus_gain = OVP_Bus / Vsrc;
-    if ((UVP_Bus_flag = Vbus < UVP_Bus && pid_gain < UVP_Bus / Vsrc)) UVP_Bus_gain = UVP_Bus / Vsrc;
+    if ((OVP_Src_flag = Vsrc > OVP_Src && OVP_Src != 0 && pid_gain < Vbus / OVP_Src))
+        OVP_Src_gain = Vbus / OVP_Src; // 小心除以0时的NaN
+    if ((UVP_Src_flag = Vsrc < UVP_Src && UVP_Src != 0 && pid_gain > Vbus / UVP_Src))
+        UVP_Src_gain = Vbus / UVP_Src; // 小心除以0时的NaN
+    if ((OVP_Bus_flag = Vbus > OVP_Bus && Vsrc != 0 && pid_gain > OVP_Bus / Vsrc))
+        OVP_Bus_gain = OVP_Bus / Vsrc; // 小心除以0时的NaN
+    if ((UVP_Bus_flag = Vbus < UVP_Bus && Vsrc != 0 && pid_gain < UVP_Bus / Vsrc))
+        UVP_Bus_gain = UVP_Bus / Vsrc; // 小心除以0时的NaN
     // if ((OCP_Src_flag = Isrc > OCP_Src));
     // if ((OCP_Bus_flag = Ibus > OCP_Bus));
 
@@ -55,7 +59,9 @@ void BuckBoost::calc() {
         // TODO:这里应该写成让PID不再继续积分了,而不是直接限制在某一个值,否则会造成异常跳动
         CurrentPID.set_sum_error((gain - 1) / CurrentPID.ki);
     }
+    gain = gain_filter(gain);
 
+    // gain = std::clamp(gain, 0.2f, 15.0f); // 极限限幅
     /*3.设置增益*/
     SetGain(gain);
 }

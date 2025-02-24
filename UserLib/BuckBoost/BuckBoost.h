@@ -52,6 +52,7 @@ public:
 private:
     void SetGain(float gain) const;
 
+    LowPassFilter_1_Order gain_filter{1};          // gain滤波
     float gain{1};                                 // 增益
     float pid_gain{1};                             // PID计算增益
     bool is_working{false};                        // 是否工作(H桥)
