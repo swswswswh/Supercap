@@ -3,15 +3,11 @@
 
 #include "fdcan.h"
 
-volatile int16_t Angle;
-volatile int16_t Speed;
-
 void FDCAN_Filter_INIT(FDCAN_HandleTypeDef *hfdcan);
 
 void StartCAN_TransTask(void *argument) {
     FDCAN_Filter_INIT(&hfdcan1); //初始化CAN外设滤波器
     while (true) {
-        Speed += 1;
         delay(10);
     }
 }
@@ -37,15 +33,37 @@ void FDCAN_Filter_INIT(FDCAN_HandleTypeDef *hfdcan) {
 /**
  * @brief CAN接收回调函数
  * */
-void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs){
-    if (hfdcan==&hfdcan1){
+void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs) {
+    if (hfdcan == &hfdcan1) {
         FDCAN_RxHeaderTypeDef RxHeader;
         uint8_t FDCAN_RxData[8];
         /*如果FIFO中有数据*/
-        if (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO0))
+        if (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO0)) {
             /*读取数据*/
-                HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, FDCAN_RxData);
-        Angle = (int16_t) (FDCAN_RxData[0] << 8 | FDCAN_RxData[1]);
-        Speed = (int16_t) (FDCAN_RxData[2] << 8 | FDCAN_RxData[3]);
+            HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, FDCAN_RxData);
+            // Angle = (int16_t)(FDCAN_RxData[0] << 8 | FDCAN_RxData[1]);
+            // Speed = (int16_t)(FDCAN_RxData[2] << 8 | FDCAN_RxData[3]);
+        }
     }
+}
+
+void CAN_Transmit(uint8_t length, uint8_t *pdata) {
+    /*声明CAN发送数据包缓存数组*/
+    static uint8_t CAN_TxDataBuffer[8];
+
+    /*定义CAN数据包头*/
+    static FDCAN_TxHeaderTypeDef TxHeader = {
+        0x200, FDCAN_STANDARD_ID, FDCAN_DATA_FRAME, FDCAN_DLC_BYTES_8, FDCAN_ESI_ACTIVE,
+        FDCAN_BRS_OFF,FDCAN_CLASSIC_CAN, FDCAN_NO_TX_EVENTS, 0
+    };
+
+    /*装载数据*/
+    TxHeader.DataLength = length;
+    for (uint8_t i = 0; i < length; ++i) {
+        CAN_TxDataBuffer[i] = *(pdata + i);
+    }
+
+    /*若hcan发送邮箱不为空,则添加数据到发送邮箱*/
+    // if (HAL_FDCAN_GetTxMailboxesFreeLevel(Chassis->hcan))
+    HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &TxHeader, CAN_TxDataBuffer);
 }
