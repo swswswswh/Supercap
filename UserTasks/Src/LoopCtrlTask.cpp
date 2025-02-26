@@ -25,7 +25,7 @@ void StartLoopCtrlTask(void *argument) {
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vsrc
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbus
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbat
-        25, 3, 26, 15, 1000, 5
+        25, 3, 27, 18, 1000, 16
     );
     BuckBooster.init(); // 先启动ADC,让滤波器初始值阶段过去
     /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
@@ -36,6 +36,7 @@ void StartLoopCtrlTask(void *argument) {
 
     HAL_TIM_Base_Start_IT(&htim6); // 2KHz调用calc进行控制
 
+    delay(100);
     BuckBooster.start(); // 启动H桥
     while (true) {
         static float VBus_backup = 0;
@@ -43,11 +44,11 @@ void StartLoopCtrlTask(void *argument) {
         static float Vsrc_backup = 0;
         static float Isrc_backup = 0;
         static float gain_backup = 0;
-        delay(10); // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
-        if (BuckBooster.Isrc > 40 || BuckBooster.Isrc < -40 ||  //超过41A就超过量程了
-            BuckBooster.Ibus > 15 || BuckBooster.Ibus < -15 ||
+        delay(10);                                             // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
+        if (BuckBooster.Isrc > 40 || BuckBooster.Isrc < -40 || //超过41A就超过量程了
+            BuckBooster.Ibus > 19 || BuckBooster.Ibus < -19 ||
             BuckBooster.Vsrc > 30 || BuckBooster.Vsrc < 0 ||
-            BuckBooster.Vbus > 25 || BuckBooster.Vbus < 15) {
+            BuckBooster.Vbus > 28 || BuckBooster.Vbus < 15) {
             BuckBooster.stop();
             Vsrc_backup = BuckBooster.Vsrc;
             Isrc_backup = BuckBooster.Isrc;
@@ -101,7 +102,8 @@ void MY_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
     if (&htim6 == htim) {
         //2KHz
 
-        constexpr float Target_Ibat = 2;
+        // float Target_Ibat = 30 / pBuckBooster->Vbat;
+        float Target_Ibat = 2;
 
         /*PID控制*/
         // CurrentPID.SetLimit(NAN, NAN, 8, -8);
