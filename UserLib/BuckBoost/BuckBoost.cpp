@@ -12,12 +12,21 @@ void BuckBoost::init() {
 }
 
 void BuckBoost::start() {
-    is_working = true;
-    SrcBridge.Start();
-    BusBridge.Start();
+    if (alive) {
+        is_working = true;
+        SrcBridge.Start();
+        BusBridge.Start();
+    }
 }
 
 void BuckBoost::stop() {
+    is_working = false;
+    SrcBridge.Stop();
+    BusBridge.Stop();
+}
+
+void BuckBoost::shutdown() {
+    alive = false;
     is_working = false;
     SrcBridge.Stop();
     BusBridge.Stop();

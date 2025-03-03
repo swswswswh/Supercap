@@ -1,14 +1,46 @@
+#include <algorithm>
+
 #include "task_public.h"
 #include "sys_public.h"
-
+#include "BuckBoost.h"
 #include "fdcan.h"
 
+struct CapStatus {
+    unsigned is_on : 1; //是否工作
+    unsigned alive : 1; //是否建在
+    unsigned empty : 1; //电量为空
+    unsigned full : 1;  //电量满
+    unsigned ovp_bus : 1;
+    unsigned uvp_bus : 1;
+    unsigned ovp_src : 1;
+    unsigned uvp_src : 1;
+} cap_status;
+
+extern BuckBoost *pBuckBooster;
+float current_power;
+float limit_power;
+
 void FDCAN_Filter_INIT(FDCAN_HandleTypeDef *hfdcan);
+void CAN_Transmit(uint8_t length, uint8_t *pdata);
 
 void StartCAN_TransTask(void *argument) {
     FDCAN_Filter_INIT(&hfdcan1); //初始化CAN外设滤波器
+    uint8_t TX_Buffer[8];
+    cap_status.is_on = true;
     while (true) {
-        delay(10);
+        cap_status.alive = pBuckBooster->alive;
+        cap_status.empty = pBuckBooster->Vsrc < 3.5;
+        cap_status.full = pBuckBooster->OVP_Src_flag;
+        cap_status.ovp_bus = pBuckBooster->OVP_Bus_flag;
+        cap_status.uvp_bus = pBuckBooster->UVP_Bus_flag;
+        cap_status.ovp_src = pBuckBooster->OVP_Src_flag;
+        cap_status.uvp_src = pBuckBooster->UVP_Src_flag;
+        TX_Buffer[0] = *reinterpret_cast<uint8_t *>(&cap_status);
+        auto leave_capacity = (pBuckBooster->Vsrc * pBuckBooster->Vsrc - 3 * 3) / (25.0f * 25.0f - 3.0f * 3.0f) * 100;
+        leave_capacity = std::clamp(leave_capacity, 0.0f, 100.0f);
+        TX_Buffer[1] = static_cast<uint8_t>(leave_capacity);
+        CAN_Transmit(8, TX_Buffer);
+        delay(5);
     }
 }
 
@@ -36,13 +68,20 @@ void FDCAN_Filter_INIT(FDCAN_HandleTypeDef *hfdcan) {
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs) {
     if (hfdcan == &hfdcan1) {
         FDCAN_RxHeaderTypeDef RxHeader;
-        uint8_t FDCAN_RxData[8];
+        uint8_t FDCAN_RxData[20];
         /*如果FIFO中有数据*/
         if (HAL_FDCAN_GetRxFifoFillLevel(hfdcan, FDCAN_RX_FIFO0)) {
             /*读取数据*/
             HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, FDCAN_RxData);
-            // Angle = (int16_t)(FDCAN_RxData[0] << 8 | FDCAN_RxData[1]);
-            // Speed = (int16_t)(FDCAN_RxData[2] << 8 | FDCAN_RxData[3]);
+            /*处理数据*/
+            if (RxHeader.Identifier == 0x0C1) {
+                current_power = *reinterpret_cast<float *>(FDCAN_RxData + 1);
+                limit_power = *reinterpret_cast<float *>(FDCAN_RxData + 5);
+
+                /*定值*/
+                // FDCAN_RxData[0] ? pBuckBooster->start() : pBuckBooster->stop();
+                // pBuckBooster->target_Ibus = limit_power / pBuckBooster->Vbat - 0.5;
+            }
         }
     }
 }
@@ -53,7 +92,7 @@ void CAN_Transmit(uint8_t length, uint8_t *pdata) {
 
     /*定义CAN数据包头*/
     static FDCAN_TxHeaderTypeDef TxHeader = {
-        0x200, FDCAN_STANDARD_ID, FDCAN_DATA_FRAME, FDCAN_DLC_BYTES_8, FDCAN_ESI_ACTIVE,
+        0x0C2, FDCAN_STANDARD_ID, FDCAN_DATA_FRAME, FDCAN_DLC_BYTES_8, FDCAN_ESI_ACTIVE,
         FDCAN_BRS_OFF,FDCAN_CLASSIC_CAN, FDCAN_NO_TX_EVENTS, 0
     };
 
