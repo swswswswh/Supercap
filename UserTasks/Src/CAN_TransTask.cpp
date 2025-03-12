@@ -17,7 +17,6 @@ struct CapStatus {
 } cap_status;
 
 extern BuckBoost *pBuckBooster;
-float current_power;
 float limit_power;
 
 void FDCAN_Filter_INIT(FDCAN_HandleTypeDef *hfdcan);
@@ -26,8 +25,8 @@ void CAN_Transmit(uint8_t length, uint8_t *pdata);
 void StartCAN_TransTask(void *argument) {
     FDCAN_Filter_INIT(&hfdcan1); //初始化CAN外设滤波器
     uint8_t TX_Buffer[8];
-    cap_status.is_on = true;
     while (true) {
+        cap_status.is_on = pBuckBooster->is_working;
         cap_status.alive = pBuckBooster->alive;
         cap_status.empty = pBuckBooster->Vsrc < 3.5;
         cap_status.full = pBuckBooster->OVP_Src_flag;
@@ -35,11 +34,16 @@ void StartCAN_TransTask(void *argument) {
         cap_status.uvp_bus = pBuckBooster->UVP_Bus_flag;
         cap_status.ovp_src = pBuckBooster->OVP_Src_flag;
         cap_status.uvp_src = pBuckBooster->UVP_Src_flag;
-        TX_Buffer[0] = *reinterpret_cast<uint8_t *>(&cap_status);
+
         auto leave_capacity = (pBuckBooster->Vsrc * pBuckBooster->Vsrc - 3 * 3) / (25.0f * 25.0f - 3.0f * 3.0f) * 100;
         leave_capacity = std::clamp(leave_capacity, 0.0f, 100.0f);
-        TX_Buffer[1] = static_cast<uint8_t>(leave_capacity);
-        CAN_Transmit(8, TX_Buffer);
+
+        TX_Buffer[0] = *reinterpret_cast<uint8_t *>(&cap_status); //状态
+        TX_Buffer[1] = static_cast<uint8_t>(leave_capacity);      //剩余电量
+        TX_Buffer[2] = 0;                                         //温度
+        *reinterpret_cast<short *>(TX_Buffer + 3) =
+            pBuckBooster->Vbus * (pBuckBooster->Ibat - pBuckBooster->Ibus) * 100; //地盘功率
+        CAN_Transmit(5, TX_Buffer);
         delay(5);
     }
 }
@@ -75,12 +79,11 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
             HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &RxHeader, FDCAN_RxData);
             /*处理数据*/
             if (RxHeader.Identifier == 0x0C1) {
-                current_power = *reinterpret_cast<float *>(FDCAN_RxData + 1);
-                limit_power = *reinterpret_cast<float *>(FDCAN_RxData + 5);
+                limit_power = *reinterpret_cast<float *>(FDCAN_RxData + 1);
 
                 /*定值*/
-                // FDCAN_RxData[0] ? pBuckBooster->start() : pBuckBooster->stop();
-                // pBuckBooster->target_Ibus = limit_power / pBuckBooster->Vbat - 0.5;
+                FDCAN_RxData[0] ? pBuckBooster->start() : pBuckBooster->stop();
+                pBuckBooster->target_Ibus = (limit_power - 5) / pBuckBooster->Vbat;
             }
         }
     }
@@ -88,7 +91,7 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 
 void CAN_Transmit(uint8_t length, uint8_t *pdata) {
     /*声明CAN发送数据包缓存数组*/
-    static uint8_t CAN_TxDataBuffer[8];
+    static uint8_t CAN_TxDataBuffer[20];
 
     /*定义CAN数据包头*/
     static FDCAN_TxHeaderTypeDef TxHeader = {

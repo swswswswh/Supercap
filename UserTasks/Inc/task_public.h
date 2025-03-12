@@ -13,11 +13,14 @@
 #ifndef TASK_PUBLIC_H
 #define TASK_PUBLIC_H
 
+#include "cmsis_os2.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /**=======================================C头文件内容======================================**/
+extern osThreadId_t CAN_TransTaskHandle;;
 //任务句柄和任务函数声明
 //任务函数必须在此定义,否则在app_freertos.c中找不到该函数符号
 extern void StartDebugTask(void *argument);

@@ -15,6 +15,7 @@ uint16_t adc2_datas[3];
 /**===================================================**/
 
 void StartLoopCtrlTask(void *argument) {
+    osThreadSuspend(CAN_TransTaskHandle);
     const Complementary_PWM bus_bridge(&hhrtim1, Complementary_PWM::TIMER_A);
     const Complementary_PWM cap_bridge(&hhrtim1, Complementary_PWM::TIMER_E);
     BuckBoost BuckBooster(
@@ -25,7 +26,7 @@ void StartLoopCtrlTask(void *argument) {
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vsrc
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbus
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbat
-        25, 3, 27, 18, 1000, 16
+        25, 3, 27, 0, 1000, 16
     );
     BuckBooster.init(); // 先启动ADC,让滤波器初始值阶段过去
     /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
@@ -37,8 +38,9 @@ void StartLoopCtrlTask(void *argument) {
     HAL_TIM_Base_Start_IT(&htim6); // 2KHz调用calc进行控制
 
     delay(100);
-    BuckBooster.start(); // 启动H桥
-    delay(10);           // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
+    osThreadResume(CAN_TransTaskHandle);
+    // BuckBooster.start(); // 启动H桥
+    delay(10); // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
     while (true) {
         static float VBus_backup = 0;
         static float IBus_backup = 0;
@@ -50,7 +52,7 @@ void StartLoopCtrlTask(void *argument) {
 
         if (BuckBooster.is_working) {
             if (BuckBooster.Isrc > 40 || BuckBooster.Isrc < -40 || //超过41A就超过量程了
-                BuckBooster.Ibus > 19 || BuckBooster.Ibus < -19 ||
+                BuckBooster.Ibus > 22 || BuckBooster.Ibus < -22 ||
                 BuckBooster.Vsrc > 30 || BuckBooster.Vsrc < 0 ||
                 BuckBooster.Vbus > 28 || BuckBooster.Vbus < 15) {
                 BuckBooster.shutdown();
@@ -60,8 +62,11 @@ void StartLoopCtrlTask(void *argument) {
                 IBus_backup = BuckBooster.Ibus;
                 gain_backup = BuckBooster.gain;
                 while (true) {
+                    static uint16_t cnt = 0;
+                    cnt++;
                     delay(100);
                     HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
+                    if (cnt > 20) HAL_NVIC_SystemReset();
                 }
             }
         }

@@ -48,8 +48,12 @@ void BuckBoost::calc() {
     gain = pid_gain = CurrentPID.calc(Ibat) + 1; //1为基准值,特别注意,这里使用的是Ibat,因为需要控制Ibat为定值
 
     /*3.各种保护*/
-    if ((OVP_Src_flag = Vsrc > OVP_Src && OVP_Src != 0 && pid_gain < Vbus / OVP_Src))
-        OVP_Src_gain = Vbus / OVP_Src; // 小心除以0时的NaN
+    if (OVP_Src_flag) {
+        if (Vsrc < OVP_Src - 0.1) OVP_Src_flag = false; // 0.15V的死区
+    } else {
+        if ((OVP_Src_flag = Vsrc > OVP_Src && OVP_Src != 0 && pid_gain < Vbus / OVP_Src))
+            OVP_Src_gain = Vbus / OVP_Src; // 小心除以0时的NaN
+    }
     if ((UVP_Src_flag = Vsrc < UVP_Src && UVP_Src != 0 && pid_gain > Vbus / UVP_Src))
         UVP_Src_gain = Vbus / UVP_Src; // 小心除以0时的NaN
     if ((OVP_Bus_flag = Vbus > OVP_Bus && Vsrc != 0 && pid_gain > OVP_Bus / Vsrc))
