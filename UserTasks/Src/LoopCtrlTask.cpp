@@ -22,7 +22,7 @@ void StartLoopCtrlTask(void *argument) {
         cap_bridge, bus_bridge,
         ADCSensor(&hadc1, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Isrc
         ADCSensor(&hadc4, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Ibus
-        ADCSensor(&hadc3, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Ibat
+        ADCSensor(&hadc3, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Ibat
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vsrc
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbus
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbat
@@ -77,8 +77,8 @@ void StartLoopCtrlTask(void *argument) {
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
     if (&hadc2 == hadc) {
         pBuckBooster->Vsrc_Sensor.origin_value = adc2_datas[0];
-        pBuckBooster->Vbus_Sensor.origin_value = adc2_datas[1];
-        pBuckBooster->Vbat_Sensor.origin_value = adc2_datas[2];
+        pBuckBooster->Vbat_Sensor.origin_value = adc2_datas[1];
+        pBuckBooster->Vbus_Sensor.origin_value = adc2_datas[2];
     }
 }
 
