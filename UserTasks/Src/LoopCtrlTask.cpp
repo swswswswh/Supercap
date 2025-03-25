@@ -43,34 +43,43 @@ void StartLoopCtrlTask(void *argument) {
     delay(10); // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
     while (true) {
         static uint16_t protect_count = 0;
+        static uint16_t reset_count = 0;
+
+        HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, pBuckBooster->alive ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, pBuckBooster->leave_capacity > 95 ? GPIO_PIN_SET : GPIO_PIN_RESET);
 
         delay(1); //每1ms检查一次
-
-        if (BuckBooster.is_working &&
-            (BuckBooster.Isrc > 40 || BuckBooster.Isrc < -40 || //超过41A就超过量程了
-             BuckBooster.Ibus > 19 || BuckBooster.Ibus < -19 ||
-             BuckBooster.Vsrc > 30 || BuckBooster.Vsrc < 0 ||
-             BuckBooster.Vbus > 28 || BuckBooster.Vbus < 15)) {
-            protect_count++;
-        } else {
-            protect_count = 0;
-        }
-
-        if (protect_count >= 5) {
-            // 如果连续5ms都超过底线值,则进入底线保护
-            BuckBooster.shutdown();
-            static float Vsrc_backup = BuckBooster.Vsrc;
-            static float Isrc_backup = BuckBooster.Isrc;
-            static float VBus_backup = BuckBooster.Vbus;
-            static float IBus_backup = BuckBooster.Ibus;
-            static float gain_backup = BuckBooster.gain;
-            while (true) {
-                static uint16_t reset_count = 0;
+        static uint8_t flag = 0;
+        switch (flag) {
+            case 0: // 保护监测
+                if (BuckBooster.is_working &&
+                    (BuckBooster.Isrc > 40 || BuckBooster.Isrc < -40 || //超过41A就超过量程了
+                     BuckBooster.Ibus > 19 || BuckBooster.Ibus < -19 ||
+                     BuckBooster.Vsrc > 30 || BuckBooster.Vsrc < 0 ||
+                     BuckBooster.Vbus > 28 || BuckBooster.Vbus < 15)) {
+                    protect_count++;
+                } else {
+                    protect_count = 0;
+                }
+                if (protect_count >= 5) flag = 1; // 如果连续5ms都超过底线值,则进入底线保护
+                break;
+            case 1: // 保护并记录
+                BuckBooster.shutdown();
+                static float Vsrc_backup = BuckBooster.Vsrc;
+                static float Isrc_backup = BuckBooster.Isrc;
+                static float VBus_backup = BuckBooster.Vbus;
+                static float IBus_backup = BuckBooster.Ibus;
+                static float gain_backup = BuckBooster.gain;
+                flag = 2;
+                break;
+            case 2: // 重启计时
                 reset_count++;
-                delay(100);
-                HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
-                if (reset_count > 20) HAL_NVIC_SystemReset(); // 2s后重启
-            }
+                if (reset_count % 100 == 0) HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
+                if (reset_count > 2000) HAL_NVIC_SystemReset(); // 2s后重启
+                break;
+            default:
+                flag = 0;
+                break;
         }
     }
 }
