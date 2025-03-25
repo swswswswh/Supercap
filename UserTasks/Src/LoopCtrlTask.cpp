@@ -26,7 +26,7 @@ void StartLoopCtrlTask(void *argument) {
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vsrc
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbus
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbat
-        25, 3, 27, 0, 1000, 16
+        26, 3, 27, 0, 1000, 16
     );
     BuckBooster.init(); // 先启动ADC,让滤波器初始值阶段过去
     /**======当前版本ADC2连了多个通道,为了兼容接口暂时使用=======**/
@@ -39,8 +39,9 @@ void StartLoopCtrlTask(void *argument) {
 
     delay(100);
     osThreadResume(CAN_TransTaskHandle);
+    // BuckBooster.target_Ibus = 5;
     // BuckBooster.start(); // 启动H桥
-    delay(10); // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
+    delay(10);           // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
     while (true) {
         static uint16_t protect_count = 0;
         static uint16_t reset_count = 0;

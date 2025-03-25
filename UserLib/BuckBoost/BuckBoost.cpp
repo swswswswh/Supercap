@@ -46,22 +46,25 @@ void BuckBoost::calc() {
     /*2.PID计算*/
     CurrentPID.SetTarget(target_Ibus);
     //设置积分限幅,让PID输出(gain)至少不会超过极限值
-    CurrentPID.SetLimit(-0.9f / CurrentPID.ki, (OVP_Src / Vsrc - 1) / CurrentPID.ki,NAN,NAN);
+    CurrentPID.SetLimit(-0.5f / CurrentPID.ki, (OVP_Bus / UVP_Src - 1) / CurrentPID.ki,NAN,NAN);
     gain = pid_gain = CurrentPID.calc(Ibat) + 1; //1为基准值,特别注意,这里使用的是Ibat,因为需要控制Ibat为定值
 
     /*3.各种保护*/
     if (OVP_Src_flag) {
-        if (Vsrc < OVP_Src - 0.1) OVP_Src_flag = false; // 0.15V的死区
+        if (Vsrc < OVP_Src - 0.25 || Vsrc > OVP_Src + 0.25) OVP_Src_flag = false; // 0.25V的死区
+        if (pid_gain > Vbus / (OVP_Src - 0.25)) OVP_Src_flag = false;
     } else {
-        if ((OVP_Src_flag = Vsrc > OVP_Src && OVP_Src != 0 && pid_gain < Vbus / OVP_Src))
-            OVP_Src_gain = Vbus / OVP_Src; // 小心除以0时的NaN
+        OVP_Src_flag = Vsrc > OVP_Src && OVP_Src != 0 && pid_gain < Vbus / OVP_Src; // 小心除以0时的NaN
+        if (OVP_Src_flag) OVP_Src_gain = Vbus / OVP_Src;
     }
-    if ((UVP_Src_flag = Vsrc < UVP_Src && UVP_Src != 0 && pid_gain > Vbus / UVP_Src))
-        UVP_Src_gain = Vbus / UVP_Src; // 小心除以0时的NaN
-    if ((OVP_Bus_flag = Vbus > OVP_Bus && Vsrc != 0 && pid_gain > OVP_Bus / Vsrc))
-        OVP_Bus_gain = OVP_Bus / Vsrc; // 小心除以0时的NaN
-    if ((UVP_Bus_flag = Vbus < UVP_Bus && Vsrc != 0 && pid_gain < UVP_Bus / Vsrc))
-        UVP_Bus_gain = UVP_Bus / Vsrc; // 小心除以0时的NaN
+    UVP_Src_flag = Vsrc < UVP_Src && UVP_Src != 0 && pid_gain > Vbus / UVP_Src; // 小心除以0时的NaN
+    OVP_Bus_flag = Vbus > OVP_Bus && Vsrc != 0 && pid_gain > OVP_Bus / Vsrc;    // 小心除以0时的NaN
+    UVP_Bus_flag = Vbus < UVP_Bus && Vsrc != 0 && pid_gain < UVP_Bus / Vsrc;    // 小心除以0时的NaN
+    if (UVP_Src_flag) UVP_Src_gain = Vbus / UVP_Src;
+    if (OVP_Bus_flag) OVP_Bus_gain = OVP_Bus / Vsrc;
+    if (UVP_Bus_flag) UVP_Bus_gain = UVP_Bus / Vsrc;
+
+    // TODO: 过流保护
     // if ((OCP_Src_flag = Isrc > OCP_Src));
     // if ((OCP_Bus_flag = Ibus > OCP_Bus));
 
