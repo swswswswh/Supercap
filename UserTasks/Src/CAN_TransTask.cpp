@@ -35,11 +35,8 @@ void StartCAN_TransTask(void *argument) {
         cap_status.ovp_src = pBuckBooster->OVP_Src_flag;
         cap_status.uvp_src = pBuckBooster->UVP_Src_flag;
 
-        auto leave_capacity = (pBuckBooster->Vsrc * pBuckBooster->Vsrc - 3 * 3) / (25.0f * 25.0f - 3.0f * 3.0f) * 100;
-        leave_capacity = std::clamp(leave_capacity, 0.0f, 100.0f);
-
         TX_Buffer[0] = *reinterpret_cast<uint8_t *>(&cap_status); //状态
-        TX_Buffer[1] = static_cast<uint8_t>(leave_capacity);      //剩余电量
+        TX_Buffer[1] = static_cast<uint8_t>(pBuckBooster->leave_capacity);      //剩余电量
         TX_Buffer[2] = 0;                                         //温度
         *reinterpret_cast<short *>(TX_Buffer + 3) =
             pBuckBooster->Vbus * (pBuckBooster->Ibat - pBuckBooster->Ibus) * 100; //地盘功率

@@ -40,6 +40,8 @@ void BuckBoost::calc() {
     Vsrc = Vsrc_Sensor.value();
     Vbus = Vbus_Sensor.value();
     Vbat = Vbat_Sensor.value();
+    leave_capacity =
+        std::clamp((Vsrc * Vsrc - UVP_Src * UVP_Src) / (OVP_Src * OVP_Src - UVP_Src * UVP_Src) * 100, 0.0f, 100.0f);
 
     /*2.PID计算*/
     CurrentPID.SetTarget(target_Ibus);

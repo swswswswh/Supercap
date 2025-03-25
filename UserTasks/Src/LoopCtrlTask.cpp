@@ -22,7 +22,7 @@ void StartLoopCtrlTask(void *argument) {
         cap_bridge, bus_bridge,
         ADCSensor(&hadc1, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Isrc
         ADCSensor(&hadc4, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Ibus
-        ADCSensor(&hadc3, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Ibat
+        ADCSensor(&hadc3, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f),  //Ibat
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vsrc
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbus
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbat
@@ -42,32 +42,34 @@ void StartLoopCtrlTask(void *argument) {
     // BuckBooster.start(); // 启动H桥
     delay(10); // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
     while (true) {
-        static float VBus_backup = 0;
-        static float IBus_backup = 0;
-        static float Vsrc_backup = 0;
-        static float Isrc_backup = 0;
-        static float gain_backup = 0;
+        static uint16_t protect_count = 0;
 
-        delay(5); //每5ms检查一次
+        delay(1); //每1ms检查一次
 
-        if (BuckBooster.is_working) {
-            if (BuckBooster.Isrc > 40 || BuckBooster.Isrc < -40 || //超过41A就超过量程了
-                BuckBooster.Ibus > 22 || BuckBooster.Ibus < -22 ||
-                BuckBooster.Vsrc > 30 || BuckBooster.Vsrc < 0 ||
-                BuckBooster.Vbus > 28 || BuckBooster.Vbus < 15) {
-                BuckBooster.shutdown();
-                Vsrc_backup = BuckBooster.Vsrc;
-                Isrc_backup = BuckBooster.Isrc;
-                VBus_backup = BuckBooster.Vbus;
-                IBus_backup = BuckBooster.Ibus;
-                gain_backup = BuckBooster.gain;
-                while (true) {
-                    static uint16_t cnt = 0;
-                    cnt++;
-                    delay(100);
-                    HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
-                    if (cnt > 20) HAL_NVIC_SystemReset();
-                }
+        if (BuckBooster.is_working &&
+            (BuckBooster.Isrc > 40 || BuckBooster.Isrc < -40 || //超过41A就超过量程了
+             BuckBooster.Ibus > 19 || BuckBooster.Ibus < -19 ||
+             BuckBooster.Vsrc > 30 || BuckBooster.Vsrc < 0 ||
+             BuckBooster.Vbus > 28 || BuckBooster.Vbus < 15)) {
+            protect_count++;
+        } else {
+            protect_count = 0;
+        }
+
+        if (protect_count >= 5) {
+            // 如果连续5ms都超过底线值,则进入底线保护
+            BuckBooster.shutdown();
+            static float Vsrc_backup = BuckBooster.Vsrc;
+            static float Isrc_backup = BuckBooster.Isrc;
+            static float VBus_backup = BuckBooster.Vbus;
+            static float IBus_backup = BuckBooster.Ibus;
+            static float gain_backup = BuckBooster.gain;
+            while (true) {
+                static uint16_t reset_count = 0;
+                reset_count++;
+                delay(100);
+                HAL_GPIO_TogglePin(LED3_GPIO_Port,LED3_Pin);
+                if (reset_count > 20) HAL_NVIC_SystemReset(); // 2s后重启
             }
         }
     }
