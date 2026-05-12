@@ -15,10 +15,13 @@ class ADCSensor {
     friend void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc);
 
 public:
+    using CalibrationFn = float (*)(float);
+
     ADCSensor() = delete;
 
-    ADCSensor(ADC_HandleTypeDef *hadc, const int32_t offset, const float Gain, const float k)
-        : hadc(hadc), offset(offset), gain(Gain), filter_instance(k), origin_value(offset) {
+    ADCSensor(ADC_HandleTypeDef *hadc, const int32_t offset, const float Gain, const float k,
+              CalibrationFn calibration = nullptr)
+        : hadc(hadc), offset(offset), gain(Gain), filter_instance(k), origin_value(offset), calibration_fn(calibration) {
         HAL_ADCEx_Calibration_Start(hadc, ADC_SINGLE_ENDED); // 单端输入校准
     }
 
@@ -32,12 +35,20 @@ public:
      * */
     [[nodiscard]] float value();
 
+    /**
+     * @brief IBAT采样值 -> 实际值 的拟合函数
+     * @param sample 采样得到的IBAT,单位A
+     * @return 校准后的实际IBAT,单位A
+     */
+    static float calibrate_ibat(float sample);
+
 private:
     ADC_HandleTypeDef *hadc;
     int32_t offset;
     float gain;
     uint16_t origin_value;
     LowPassFilter_1_Order filter_instance;
+    CalibrationFn calibration_fn;
 };
 
 #endif //SUPERCAP_CADCSENSOR_H
