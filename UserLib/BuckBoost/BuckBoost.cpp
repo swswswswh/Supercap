@@ -37,6 +37,7 @@ void BuckBoost::calc() {
     Isrc = Isrc_Sensor.value();
     Ibus = Ibus_Sensor.value();
     Ibat = Ibat_Sensor.value();
+    Ibat_raw = Ibat_Sensor.value_raw();  // 原始采样值（供校准任务构建校准表用）
     Vsrc = Vsrc_Sensor.value();
     Vbus = Vbus_Sensor.value();
     Vbat = Vbat_Sensor.value();

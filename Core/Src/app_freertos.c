@@ -68,6 +68,13 @@ const osThreadAttr_t CAN_TransTask_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
   .stack_size = 512 * 4
 };
+/* Definitions for CalibrationTask */
+osThreadId_t CalibrationTaskHandle;
+const osThreadAttr_t CalibrationTask_attributes = {
+  .name = "CalibrationTask",
+  .priority = (osPriority_t) osPriorityNormal,
+  .stack_size = 512 * 4
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -77,6 +84,7 @@ const osThreadAttr_t CAN_TransTask_attributes = {
 void StartDebugTask(void *argument);
 extern void StartLoopCtrlTask(void *argument);
 extern void StartCAN_TransTask(void *argument);
+extern void StartCalibrationTask(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -115,6 +123,9 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of CAN_TransTask */
   CAN_TransTaskHandle = osThreadNew(StartCAN_TransTask, NULL, &CAN_TransTask_attributes);
+
+  /* creation of CalibrationTask */
+  CalibrationTaskHandle = osThreadNew(StartCalibrationTask, NULL, &CalibrationTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

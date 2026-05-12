@@ -22,7 +22,7 @@ void StartLoopCtrlTask(void *argument) {
         cap_bridge, bus_bridge,
         ADCSensor(&hadc1, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Isrc
         ADCSensor(&hadc4, UINT16_MAX / 2, -3.3f / UINT16_MAX / 0.002f / 20, 0.8f), //Ibus
-        ADCSensor(&hadc3, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f),  //Ibat
+        ADCSensor(&hadc3, UINT16_MAX / 2, 3.3f / UINT16_MAX / 0.002f / 20, 0.8f, &ADCSensor::calibrate_ibat),  //Ibat
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vsrc
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbus
         ADCSensor(&hadc2, 0, 3.3f / UINT16_MAX * 27 / 3, 0.8f),                    //Vbat
@@ -39,8 +39,8 @@ void StartLoopCtrlTask(void *argument) {
 
     delay(100);
     osThreadResume(CAN_TransTaskHandle);
-    // BuckBooster.target_Ibus = 5;
-    // BuckBooster.start(); // 启动H桥
+    BuckBooster.target_Ibus = 1.3;
+    BuckBooster.start(); // 启动H桥
     delay(10);           // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
     while (true) {
         static uint16_t protect_count = 0;

@@ -53,7 +53,8 @@ public:
     bool alive{true};                              // 是否建在
     bool is_working{false};                        // 是否工作(H桥)
     float leave_capacity{0};                       // 剩余电量
-    float Isrc{}, Ibus{}, Ibat{};                  // 电流数据
+    float Isrc{}, Ibus{}, Ibat{};                  // 电流数据（已校准）
+    float Ibat_raw{};                              // Ibat 原始采样值（未经校准，供校准任务使用）
     float Vsrc{}, Vbus{}, Vbat{};                  // 电压数据
     bool UVP_Src_flag{false}, UVP_Bus_flag{false}; // 保护标志
     bool OVP_Src_flag{false}, OVP_Bus_flag{false}; // 保护标志
