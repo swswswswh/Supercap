@@ -39,8 +39,8 @@ void StartLoopCtrlTask(void *argument) {
 
     delay(100);
     osThreadResume(CAN_TransTaskHandle);
-    BuckBooster.target_Ibus = 1.3;
-    BuckBooster.start(); // 启动H桥
+    // BuckBooster.target_Ibus = 3.7;
+    // BuckBooster.start(); // 启动H桥
     delay(10);           // 小等一会儿,通过过瞬间启动掉压阶段再启动保护保护
     while (true) {
         static uint16_t protect_count = 0;

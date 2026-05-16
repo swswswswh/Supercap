@@ -53,6 +53,7 @@ private:
     int32_t offset;
     float gain;
     uint16_t origin_value;
+    float   last_raw{0};                     // 最近一次 value() 滤波后的原始值（供 value_raw() 读取）
     LowPassFilter_1_Order filter_instance;
     CalibrationFn calibration_fn;
 };

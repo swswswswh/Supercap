@@ -79,8 +79,8 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
                 limit_power = *reinterpret_cast<float *>(FDCAN_RxData + 1);
 
                 /*定值*/
-                // FDCAN_RxData[0] ? pBuckBooster->start() : pBuckBooster->stop();
-                // pBuckBooster->target_Ibus = (limit_power - 5) / pBuckBooster->Vbat;
+                FDCAN_RxData[0] ? pBuckBooster->start() : pBuckBooster->stop();
+                pBuckBooster->target_Ibus = (limit_power - 5) / pBuckBooster->Vbat;
             }
         }
     }

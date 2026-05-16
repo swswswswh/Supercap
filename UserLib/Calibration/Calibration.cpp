@@ -18,6 +18,10 @@ static CalPoint cal_table_backup[CAL_TABLE_MAX];
 static int      cal_count = 0;
 static bool     table_dirty = false;
 
+// 任务正在修改校准表的标志，被 Calibration_Apply（中断中）检查
+// 为 true 时 Calibration_Apply 返回原始值，避免读到不一致的表
+volatile bool   table_updating = false;
+
 static constexpr int    kSamples       = 4;
 static constexpr uint32_t kSampleDelay = 5;
 
@@ -60,6 +64,7 @@ static uint32_t crc32(const uint8_t *data, size_t len) {
 }
 
 void Calibration_Init() {
+    table_updating = true;
     memset(cal_table, 0, sizeof(cal_table));
     memset(cal_table_backup, 0, sizeof(cal_table_backup));
     cal_count = 0;
@@ -85,6 +90,7 @@ void Calibration_Init() {
                 memset(cal_table, 0, sizeof(cal_table));
                 memset(cal_table_backup, 0, sizeof(cal_table_backup));
                 table_dirty = false;
+                table_updating = false;
                 return;
             }
 
@@ -92,6 +98,7 @@ void Calibration_Init() {
             memcpy(cal_table_backup, cal_table, sizeof(cal_table_backup));
         }
     }
+    table_updating = false;
 }
 
 static bool save_to_flash() {
@@ -145,22 +152,30 @@ int Calibration_Insert(float sample, float actual) {
     while (pos < cal_count && cal_table[pos].sample < sample) ++pos;
     if (pos > 0 && fabsf(sample - cal_table[pos-1].sample) < 0.01f) return -2;
     if (pos < cal_count && fabsf(cal_table[pos].sample - sample) < 0.01f) return -2;
+    table_updating = true;
     for (int i = cal_count; i > pos; --i) cal_table[i] = cal_table[i-1];
     cal_table[pos] = {sample, actual};
     ++cal_count; table_dirty = true;
+    table_updating = false;
     return pos;
 }
 
 int Calibration_Delete(int idx) {
     if (idx < 0 || idx >= cal_count) return -1;
+    table_updating = true;
     for (int i = idx; i < cal_count - 1; ++i) cal_table[i] = cal_table[i+1];
-    --cal_count; table_dirty = true; return 0;
+    --cal_count; table_dirty = true;
+    table_updating = false;
+    return 0;
 }
 
 int Calibration_UpdateBySample(float sample, float actual) {
     for (int i = 0; i < cal_count; ++i)
         if (fabsf(cal_table[i].sample - sample) < 0.001f) {
-            cal_table[i].actual = actual; table_dirty = true; return i;
+            table_updating = true;
+            cal_table[i].actual = actual; table_dirty = true;
+            table_updating = false;
+            return i;
         }
     return -1;
 }
@@ -173,13 +188,19 @@ int Calibration_Commit() {
 }
 
 void Calibration_DiscardChanges() {
+    table_updating = true;
     memcpy(cal_table, cal_table_backup, sizeof(cal_table_backup));
     table_dirty = false;
+    table_updating = false;
 }
 
 float Calibration_Apply(float sample) {
     // 注意：此函数可能从中断上下文调用（TIM6→calc()→value()→calibrate_ibat）
     // 不能使用 taskENTER_CRITICAL，直接读取表（32 位 float 读写是原子的）
+
+    // 任务正在修改表时，返回原始值避免读到不一致数据
+    if (table_updating)
+        return sample;
 
     const int n = cal_count;
     if (n < 10) return sample;          // 校准点数太少，直接用原始值；>=10 才启用完整插值
@@ -191,7 +212,7 @@ float Calibration_Apply(float sample) {
     if (sample <= tmp[0].sample)
         result = tmp[0].actual;
     else if (sample >= tmp[n-1].sample)
-        result = tmp[n-1].actual;
+        result = tmp[n-1].actual + sample - tmp[n-1].sample;
     else {
         bool found = false;
         for (int i = 0; i < n-1; ++i) {
@@ -212,6 +233,11 @@ float Calibration_Apply(float sample) {
     if (std::isnan(result) || std::isinf(result)) return sample;
     if (fabsf(sample) > 0.5f && fabsf(result) < 0.001f) return sample;
     if ((sample > 0.5f && result < 0.0f) || (sample < -0.5f && result > 0.0f)) return sample;
+
+    // 低电流段（0~0.4A）的波动排查：如果原始值在 0 附近但校准值突变，打标记
+    // 注意：此函数在 2kHz 中断中运行，不能打印，只能返回原始值做临时诊断
+    if (fabsf(sample) < 0.3f && (result < -0.1f || result > 0.6f))
+        return sample;  // 低电流段校准值异常跳跃 → 回退原始值
 
     return result;
 }

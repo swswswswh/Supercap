@@ -15,11 +15,13 @@ void ADCSensor::stop() const {
 
 float ADCSensor::value() {
     const float sampled_value = gain * static_cast<float>(static_cast<int32_t>(filter_instance(origin_value)) - offset);
+    last_raw = sampled_value;  // 保存滤波后的原始值供 value_raw() 使用
     return calibration_fn ? calibration_fn(sampled_value) : sampled_value;
 }
 
+// 返回与 value() 同周期的原始采样值（不会二次调用滤波器）
 float ADCSensor::value_raw() {
-    return gain * static_cast<float>(static_cast<int32_t>(filter_instance(origin_value)) - offset);
+    return last_raw;
 }
 
 float ADCSensor::calibrate_ibat(float sample) {
